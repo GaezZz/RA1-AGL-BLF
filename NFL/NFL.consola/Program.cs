@@ -2,13 +2,30 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Text;
+using System.Net.Http.Headers;
 
 internal class Program
 {
     static readonly HttpClient client = new HttpClient();
+    static string jwtToken = "";
 
     static async Task Main(string[] args)
     {
+        Console.WriteLine("=== INICIO DE SESION NFL ===");
+
+        bool autenticado = await AutenticarYObtenerToken();
+
+        if (!autenticado)
+        {
+            Console.WriteLine("No se ha podido iniciar sesion.");
+            return;
+        }
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", jwtToken);
+
+        Console.WriteLine("Sesion iniciada correctamente.");
+
         while (true)
         {
             Console.WriteLine("\n=== CONTRATOS NFL ===");
@@ -47,6 +64,42 @@ internal class Program
                     Console.WriteLine("Opcion no valida.");
                     break;
             }
+        }
+    }
+
+    static async Task<bool> AutenticarYObtenerToken()
+    {
+        Console.Write("Nombre de usuario: ");
+        var username = Console.ReadLine();
+        Console.Write("Contraseña: ");
+        var password = Console.ReadLine();
+
+        var credenciales = new { User = username, Password = password };
+        var json = JsonConvert.SerializeObject(credenciales);
+        var data = new StringContent(json, Encoding.UTF8, "application/json");
+
+        try
+        {
+            HttpResponseMessage response = await client.PostAsync("http://localhost:5143/api/auth/login", data);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var result = await response.Content.ReadAsStringAsync();
+                var tokenResponse = JsonConvert.DeserializeObject<JObject>(result);
+                jwtToken = tokenResponse?["token"]?.ToString() ?? "";
+
+                if (string.IsNullOrEmpty(jwtToken)) return false;
+
+                return true;
+            }
+
+            Console.WriteLine("Error de autenticacion: " + response.StatusCode);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error: " + ex.Message);
+            return false;
         }
     }
 
