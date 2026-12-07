@@ -33,7 +33,7 @@ namespace NFL.API.Repositories
             _tablaContratos.PrimaryKey = new[] { _tablaContratos.Columns["IdContrato"]! };
             _dataSet.Tables.Add(_tablaContratos);
 
-            // Carga automática al arrancar leyendo la ruta de appsettings.json
+            // carga de forma automatica usando el appsettings.json
             var rutaRelativa = configuration["DatasetSettings:CsvInicial"];
             if (!string.IsNullOrWhiteSpace(rutaRelativa))
             {
