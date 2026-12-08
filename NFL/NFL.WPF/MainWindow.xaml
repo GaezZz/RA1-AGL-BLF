@@ -1,0 +1,45 @@
+﻿<Window x:Class="NFL.WPF.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:NFL.WPF"
+        mc:Ignorable="d"
+        Title="NFL - Gestion de contratos" Height="650" Width="1000"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+
+        <Grid Background="#F5F5F5">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Background="#013369" Padding="20">
+                    <TextBlock Text="CONTRATOS NFL"
+                       FontSize="26"
+                       FontWeight="Bold"
+                       Foreground="White"/>
+                </Border>
+                <Menu DockPanel.Dock="Top" FontSize="14">
+                    <MenuItem Header="Contratos" Click="AbrirContratos_Click"/>
+                    <MenuItem Header="Configuracion" IsEnabled="False"/>
+                    <MenuItem Header="Consultas MCP" IsEnabled="False"/>
+                </Menu>
+                <TabControl x:Name="tabPrincipal" Margin="10">
+                    <TabItem Header="Inicio">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Bienvenido"
+                               FontSize="26"
+                               FontWeight="Bold"
+                               Foreground="#013369"
+                               HorizontalAlignment="Center"/>
+                            <TextBlock Text="Selecciona una opcion del menu"
+                               FontSize="16"
+                               HorizontalAlignment="Center"
+                               Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </TabItem>
+                </TabControl>
+            </DockPanel>
+        </Grid>
+
+
+    </Grid>
+</Window>
