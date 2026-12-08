@@ -1,0 +1,36 @@
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: nfl-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: nfl_database
+    ports:
+      - "3307:3306"
+    volumes:
+      - nfl_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot123"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nfl-api
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      DatasetSettings__Persistencia: EntityFramework
+      ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=nfl_database;User=root;Password=rootNFLpass;"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  nfl_data:
