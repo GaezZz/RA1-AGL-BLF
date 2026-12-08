@@ -2,7 +2,10 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Text;
+<<<<<<< Updated upstream
 using System.Net.Http.Headers;
+=======
+>>>>>>> Stashed changes
 
 internal class Program
 {
@@ -33,7 +36,10 @@ internal class Program
             Console.WriteLine("2. Obtener un contrato por ID");
             Console.WriteLine("3. Crear un contrato");
             Console.WriteLine("4. Actualizar un contrato");
+<<<<<<< Updated upstream
             Console.WriteLine("5. Eliminar un contrato");
+=======
+>>>>>>> Stashed changes
             Console.WriteLine("0. Salir");
             Console.Write("Elige una opcion: ");
 
@@ -55,9 +61,12 @@ internal class Program
                 case "4":
                     await ActualizarContrato();
                     break;
+<<<<<<< Updated upstream
                 case "5":
                     await EliminarContrato();
                     break;
+=======
+>>>>>>> Stashed changes
                 case "0":
                     return;
                 default:
@@ -188,6 +197,10 @@ internal class Program
         var team = Console.ReadLine();
         Console.Write("Posicion: ");
         var position = Console.ReadLine();
+<<<<<<< Updated upstream
+=======
+
+>>>>>>> Stashed changes
         Console.Write("Activo (true/false): ");
         if (!bool.TryParse(Console.ReadLine(), out bool isActive))
         {
@@ -338,6 +351,7 @@ internal class Program
         }
     }
 
+<<<<<<< Updated upstream
     static async Task EliminarContrato()
     {
         Console.Write("Introduce el ID del contrato a eliminar: ");
@@ -367,4 +381,6 @@ internal class Program
             Console.WriteLine("Error: " + ex.Message);
         }
     }
+=======
+>>>>>>> Stashed changes
 }
