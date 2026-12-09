@@ -4,10 +4,14 @@ using Microsoft.AspNetCore.Mvc;
 using NFL.API.Models; // Usamos la clase de los modelos
 using NFL.API.Repositories; // Usamos la interfaz del repositorio
 
+//parte jwt
+using Microsoft.AspNetCore.Authorization;
+
 namespace NFL.API.Controllers
 {
     [ApiController]
     [Route("api/[controller]")] // La ruta de acceso: por ejemplo api/contratos
+    [Authorize] //aqui es donde me faltaba antes poner esto para que lo tuvieramos protegido con la key
     public class ContratosController : ControllerBase // Funciones para responder peticiones HTTP
     {
         private readonly IContratoRepository _repository;
