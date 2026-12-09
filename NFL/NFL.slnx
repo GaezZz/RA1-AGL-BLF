@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="NFL.API/NFL.API.csproj" />
   <Project Path="NFL.consola/NFL.consola.csproj" Id="26d9ccc9-8f9a-4562-9045-d513c3fd65fe" />
+  <Project Path="NFL.MCPServer/NFL.MCPServer.csproj" Id="db33f1c6-3a68-45e1-b1ce-762ac1e45331" />
   <Project Path="NFL.WPF/NFL.WPF.csproj" Id="0eae4e18-0e9e-4627-a1d5-3a05dae660a6" />
 </Solution>

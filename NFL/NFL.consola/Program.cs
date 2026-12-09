@@ -3,6 +3,8 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Text;
 using System.Net.Http.Headers;
+using System.IO;
+using System.Globalization;
 
 internal class Program
 {
@@ -34,6 +36,8 @@ internal class Program
             Console.WriteLine("3. Crear un contrato");
             Console.WriteLine("4. Actualizar un contrato");
             Console.WriteLine("5. Eliminar un contrato");
+            Console.WriteLine("6. Importar dataset");
+            Console.WriteLine("7. Realizar consulta MCP");
             Console.WriteLine("0. Salir");
             Console.Write("Elige una opcion: ");
 
@@ -57,6 +61,12 @@ internal class Program
                     break;
                 case "5":
                     await EliminarContrato();
+                    break;
+                case "6":
+                    await ImportarCSV();
+                    break;
+                case "7":
+                    await ConsultarMCP();
                     break;
                 case "0":
                     return;
@@ -137,9 +147,9 @@ internal class Program
 
     static async Task ObtenerContratoPorId(string id)
     {
-        if (!int.TryParse(id, out _))
+        if (!int.TryParse(id, out int numeroId) || numeroId <= 0)
         {
-            Console.WriteLine("El ID debe ser un numero.");
+            Console.WriteLine("El ID debe ser un numero entero positivo.");
             return;
         }
 
@@ -179,47 +189,99 @@ internal class Program
         }
     }
 
-    static async Task CrearContrato()
+    // Lee y valida los datos para crear o actualizar un contrato.
+    static object? LeerDatosContrato()
     {
-        Console.WriteLine("Introduce los datos del nuevo contrato:");
         Console.Write("Jugador: ");
-        var player = Console.ReadLine();
+        string player = Console.ReadLine()?.Trim() ?? "";
         Console.Write("Equipo: ");
-        var team = Console.ReadLine();
+        string team = Console.ReadLine()?.Trim() ?? "";
         Console.Write("Posicion: ");
-        var position = Console.ReadLine();
+        string position = Console.ReadLine()?.Trim() ?? "";
+
+        if (string.IsNullOrWhiteSpace(player) ||
+            string.IsNullOrWhiteSpace(team) ||
+            string.IsNullOrWhiteSpace(position))
+        {
+            Console.WriteLine("Jugador, equipo y posicion son obligatorios.");
+            return null;
+        }
 
         Console.Write("Activo (true/false): ");
         if (!bool.TryParse(Console.ReadLine(), out bool isActive))
         {
-            Console.WriteLine("Valor incorrecto.");
-            return;
+            Console.WriteLine("Introduce true o false.");
+            return null;
         }
-        Console.Write("Año de firma: ");
-        if (!int.TryParse(Console.ReadLine(), out int yearSigned)) return;
-        Console.Write("Años de contrato: ");
-        if (!int.TryParse(Console.ReadLine(), out int years)) return;
-        Console.Write("Valor del contrato: ");
-        if (!decimal.TryParse(Console.ReadLine(), out decimal value)) return;
-        Console.Write("Cantidad garantizada: ");
-        if (!decimal.TryParse(Console.ReadLine(), out decimal guaranteed)) return;
-        Console.Write("Fecha de nacimiento (dd/mm/aaaa): ");
-        if (!DateTime.TryParse(Console.ReadLine(), out DateTime dateOfBirth)) return;
-        Console.Write("Altura: ");
-        if (!decimal.TryParse(Console.ReadLine(), out decimal height)) return;
-        Console.Write("Peso: ");
-        if (!decimal.TryParse(Console.ReadLine(), out decimal weight)) return;
-        Console.Write("Posicion en el draft (vacio si no tiene): ");
-        var draft = Console.ReadLine();
-        int? draftOverall = null;
 
+        Console.Write("Año de firma: ");
+        if (!int.TryParse(Console.ReadLine(), out int yearSigned) ||
+            yearSigned < 1920 || yearSigned > DateTime.Today.Year + 1)
+        {
+            Console.WriteLine("El año de firma no es valido.");
+            return null;
+        }
+
+        Console.Write("Años de contrato: ");
+        if (!int.TryParse(Console.ReadLine(), out int years) || years <= 0)
+        {
+            Console.WriteLine("La duracion debe ser un numero entero positivo.");
+            return null;
+        }
+
+        Console.Write("Valor del contrato ($): ");
+        if (!LeerDecimal(Console.ReadLine(), out decimal value) || value < 0)
+        {
+            Console.WriteLine("El valor debe ser un numero no negativo.");
+            return null;
+        }
+
+        Console.Write("Cantidad garantizada ($): ");
+        if (!LeerDecimal(Console.ReadLine(), out decimal guaranteed) ||
+            guaranteed < 0 || guaranteed > value)
+        {
+            Console.WriteLine("La cantidad garantizada debe estar entre cero y el valor total.");
+            return null;
+        }
+
+        Console.Write("Fecha de nacimiento (dd/mm/aaaa): ");
+        if (!DateTime.TryParseExact(Console.ReadLine()?.Trim(), "dd/MM/yyyy",
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime dateOfBirth) ||
+            dateOfBirth.Year < 1900 || dateOfBirth.Date >= DateTime.Today ||
+            dateOfBirth.Year > yearSigned)
+        {
+            Console.WriteLine("Introduce una fecha de nacimiento valida (dd/mm/aaaa).");
+            return null;
+        }
+
+        Console.Write("Altura (metros): ");
+        if (!LeerDecimal(Console.ReadLine(), out decimal height) || height <= 0)
+        {
+            Console.WriteLine("La altura debe ser un numero positivo.");
+            return null;
+        }
+
+        Console.Write("Peso (unidad del dataset): ");
+        if (!LeerDecimal(Console.ReadLine(), out decimal weight) || weight <= 0)
+        {
+            Console.WriteLine("El peso debe ser un numero positivo.");
+            return null;
+        }
+
+        Console.Write("Posicion en el draft (vacio si no tiene): ");
+        string? draft = Console.ReadLine();
+        int? draftOverall = null;
         if (!string.IsNullOrWhiteSpace(draft))
         {
-            if (!int.TryParse(draft, out int numeroDraft)) return;
+            if (!int.TryParse(draft, out int numeroDraft) || numeroDraft <= 0)
+            {
+                Console.WriteLine("La posicion en el draft debe ser un entero positivo.");
+                return null;
+            }
             draftOverall = numeroDraft;
         }
 
-        var nuevoContrato = new
+        return new
         {
             Player = player,
             Team = team,
@@ -234,6 +296,21 @@ internal class Program
             Weight = weight,
             DraftOverall = draftOverall
         };
+    }
+
+    static bool LeerDecimal(string? texto, out decimal numero)
+    {
+        return decimal.TryParse(
+            texto?.Trim().Replace(',', '.'),
+            NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign,
+            CultureInfo.InvariantCulture, out numero);
+    }
+
+    static async Task CrearContrato()
+    {
+        Console.WriteLine("Introduce los datos del nuevo contrato:");
+        var nuevoContrato = LeerDatosContrato();
+        if (nuevoContrato == null) return;
 
         var json = JsonConvert.SerializeObject(nuevoContrato);
         var data = new StringContent(json, Encoding.UTF8, "application/json");
@@ -262,60 +339,15 @@ internal class Program
         Console.Write("Introduce el ID del contrato a actualizar: ");
         var id = Console.ReadLine();
 
-        if (!int.TryParse(id, out _))
+        if (!int.TryParse(id, out int numeroId) || numeroId <= 0)
         {
-            Console.WriteLine("El ID debe ser un numero.");
+            Console.WriteLine("El ID debe ser un numero entero positivo.");
             return;
         }
 
         Console.WriteLine("Introduce los nuevos datos del contrato:");
-        Console.Write("Jugador: ");
-        var player = Console.ReadLine();
-        Console.Write("Equipo: ");
-        var team = Console.ReadLine();
-        Console.Write("Posicion: ");
-        var position = Console.ReadLine();
-        Console.Write("Activo (true/false): ");
-        if (!bool.TryParse(Console.ReadLine(), out bool isActive)) return;
-        Console.Write("Año de firma: ");
-        if (!int.TryParse(Console.ReadLine(), out int yearSigned)) return;
-        Console.Write("Años de contrato: ");
-        if (!int.TryParse(Console.ReadLine(), out int years)) return;
-        Console.Write("Valor del contrato: ");
-        if (!decimal.TryParse(Console.ReadLine(), out decimal value)) return;
-        Console.Write("Cantidad garantizada: ");
-        if (!decimal.TryParse(Console.ReadLine(), out decimal guaranteed)) return;
-        Console.Write("Fecha de nacimiento (dd/mm/aaaa): ");
-        if (!DateTime.TryParse(Console.ReadLine(), out DateTime dateOfBirth)) return;
-        Console.Write("Altura: ");
-        if (!decimal.TryParse(Console.ReadLine(), out decimal height)) return;
-        Console.Write("Peso: ");
-        if (!decimal.TryParse(Console.ReadLine(), out decimal weight)) return;
-        Console.Write("Posicion en el draft (vacio si no tiene): ");
-        var draft = Console.ReadLine();
-        int? draftOverall = null;
-
-        if (!string.IsNullOrWhiteSpace(draft))
-        {
-            if (!int.TryParse(draft, out int numeroDraft)) return;
-            draftOverall = numeroDraft;
-        }
-
-        var contratoActualizado = new
-        {
-            Player = player,
-            Team = team,
-            Position = position,
-            IsActive = isActive,
-            YearSigned = yearSigned,
-            Years = years,
-            Value = value,
-            Guaranteed = guaranteed,
-            DateOfBirth = dateOfBirth,
-            Height = height,
-            Weight = weight,
-            DraftOverall = draftOverall
-        };
+        var contratoActualizado = LeerDatosContrato();
+        if (contratoActualizado == null) return;
 
         var json = JsonConvert.SerializeObject(contratoActualizado);
         var data = new StringContent(json, Encoding.UTF8, "application/json");
@@ -344,9 +376,17 @@ internal class Program
         Console.Write("Introduce el ID del contrato a eliminar: ");
         var id = Console.ReadLine();
 
-        if (!int.TryParse(id, out _))
+        if (!int.TryParse(id, out int numeroId) || numeroId <= 0)
         {
-            Console.WriteLine("El ID debe ser un numero.");
+            Console.WriteLine("El ID debe ser un numero entero positivo.");
+            return;
+        }
+
+        Console.WriteLine($"Vas a eliminar el contrato con ID {numeroId}.");
+        Console.Write("Escribe SI para confirmar: ");
+        if (!string.Equals(Console.ReadLine()?.Trim(), "SI", StringComparison.OrdinalIgnoreCase))
+        {
+            Console.WriteLine("Eliminacion cancelada.");
             return;
         }
 
@@ -368,4 +408,258 @@ internal class Program
             Console.WriteLine("Error: " + ex.Message);
         }
     }
+
+    static async Task ImportarCSV()
+    {
+        Console.Write("Introduce la ruta del archivo CSV: ");
+        var ruta = Console.ReadLine()?.Trim().Trim('"');
+
+        if (!File.Exists(ruta))
+        {
+            Console.WriteLine("El archivo no existe.");
+            return;
+        }
+
+        Console.WriteLine("La importacion sustituira los contratos actuales.");
+        Console.Write("¿Deseas continuar? (s/n): ");
+
+        if (Console.ReadLine()?.ToLower() != "s")
+        {
+            Console.WriteLine("Importacion cancelada.");
+            return;
+        }
+
+        try
+        {
+            using var archivo = File.OpenRead(ruta);
+            using var contenido = new StreamContent(archivo);
+            using var formulario = new MultipartFormDataContent();
+
+            formulario.Add(contenido, "archivo", Path.GetFileName(ruta));
+
+            HttpResponseMessage response = await client.PostAsync(
+                "http://localhost:5143/api/contratos/cargar-csv",
+                formulario);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var json = await response.Content.ReadAsStringAsync();
+                var resultado = JObject.Parse(json);
+
+                Console.WriteLine("Importacion completada correctamente.");
+                Console.WriteLine("Registros cargados: " + resultado["totalRegistros"]);
+            }
+            else
+            {
+                Console.WriteLine("Error al importar: " + response.StatusCode);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error: " + ex.Message);
+        }
+    }
+
+
+
+
+    static async Task ConsultarMCP()
+    {
+        Console.WriteLine("\n--- CONSULTAS MCP ---");
+        Console.Write("Introduce tu consulta: ");
+
+        string pregunta = Console.ReadLine() ?? "";
+
+        if (string.IsNullOrWhiteSpace(pregunta))
+        {
+            Console.WriteLine("Introduce una pregunta.");
+            return;
+        }
+
+        try
+        {
+            var consulta = new { Pregunta = pregunta };
+
+            string json = JsonConvert.SerializeObject(consulta);
+
+            using var data = new StringContent(
+                json, Encoding.UTF8, "application/json");
+
+            using HttpResponseMessage response = await client.PostAsync(
+                "http://localhost:5143/api/mcp/consultar", data);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Console.WriteLine("Error: " + response.StatusCode);
+                return;
+            }
+
+            string resultado =
+                await response.Content.ReadAsStringAsync();
+
+            var respuesta = JObject.Parse(resultado);
+
+            string texto = respuesta["respuesta"]?.ToString() ?? "";
+
+            JObject? operacion = null;
+
+            if (texto.TrimStart().StartsWith("{"))
+            {
+                try
+                {
+                    operacion = JObject.Parse(texto);
+                }
+                catch (JsonException)
+                {
+                    // Es una respuesta de texto normal
+                }
+            }
+
+            string tipo = operacion?["tipo"]?.ToString() ?? "";
+
+            if (operacion != null &&
+                (tipo == "confirmacion_eliminacion" ||
+                 tipo == "confirmacion_modificacion" ||
+                 tipo == "confirmacion_creacion"))
+            {
+                string idConfirmacion =
+                    operacion["idConfirmacion"]?.ToString() ?? "";
+
+                string mensaje =
+                    operacion["mensaje"]?.ToString() ?? "";
+
+                if (!Guid.TryParseExact(idConfirmacion, "N", out _) ||
+                    string.IsNullOrWhiteSpace(mensaje))
+                {
+                    Console.WriteLine("Operacion no valida.");
+                    return;
+                }
+
+                Console.WriteLine("\n" + mensaje);
+
+                string endpoint;
+
+                switch (tipo)
+                {
+                    case "confirmacion_eliminacion":
+
+                        string equipo =
+                            operacion["equipo"]?.ToString() ?? "";
+
+                        int total =
+                            operacion["total"]?.Value<int>() ?? 0;
+
+                        if (total <= 0 ||
+                            string.IsNullOrWhiteSpace(equipo))
+                        {
+                            Console.WriteLine("Operacion no valida.");
+                            return;
+                        }
+
+                        Console.WriteLine(
+                            $"\nVas a eliminar {total} contratos de {equipo}.");
+
+                        Console.WriteLine(
+                            "Esta operacion no se puede deshacer.");
+
+                        endpoint = "confirmar-eliminacion";
+                        break;
+
+                    case "confirmacion_modificacion":
+
+                        int idContrato =
+                            operacion["idContrato"]?.Value<int>() ?? 0;
+
+                        if (idContrato <= 0)
+                        {
+                            Console.WriteLine("Operacion no valida.");
+                            return;
+                        }
+
+                        Console.WriteLine(
+                            $"\nVas a modificar el contrato con ID {idContrato}.");
+
+                        endpoint = "confirmar-modificacion";
+                        break;
+
+                    case "confirmacion_creacion":
+
+                        string jugador =
+                            operacion["jugador"]?.ToString() ?? "";
+
+                        if (string.IsNullOrWhiteSpace(jugador))
+                        {
+                            Console.WriteLine("Operacion no valida.");
+                            return;
+                        }
+
+                        Console.WriteLine(
+                            $"\nVas a crear un contrato para {jugador}.");
+
+                        endpoint = "confirmar-creacion";
+                        break;
+
+                    default:
+                        return;
+                }
+
+                Console.Write("Escribe SI para confirmar: ");
+
+                string confirmacion = Console.ReadLine() ?? "";
+
+                if (!confirmacion.Trim().Equals(
+                    "SI", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("Operacion cancelada.");
+                    return;
+                }
+
+                var solicitud = new
+                {
+                    IdConfirmacion = idConfirmacion
+                };
+
+                string jsonConfirmacion =
+                    JsonConvert.SerializeObject(solicitud);
+
+                using var dataConfirmacion = new StringContent(
+                    jsonConfirmacion,
+                    Encoding.UTF8,
+                    "application/json");
+
+                Console.WriteLine("Ejecutando operacion...");
+
+                using HttpResponseMessage respuestaConfirmacion =
+                    await client.PostAsync(
+                        $"http://localhost:5143/api/mcp/{endpoint}",
+                        dataConfirmacion);
+
+                string contenido =
+                    await respuestaConfirmacion.Content.ReadAsStringAsync();
+
+                if (respuestaConfirmacion.IsSuccessStatusCode)
+                {
+                    var resultadoFinal = JObject.Parse(contenido);
+
+                    Console.WriteLine(
+                        resultadoFinal["respuesta"]?.ToString());
+                }
+                else
+                {
+                    Console.WriteLine("Error: " + contenido);
+                }
+
+                return;
+            }
+
+            Console.WriteLine("\nRespuesta:");
+            Console.WriteLine(texto);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error: " + ex.Message);
+        }
+    }
+
 }
+

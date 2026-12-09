@@ -1,0 +1,90 @@
+﻿<UserControl x:Class="NFL.WPF.views.MCP"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:NFL.WPF.views"
+             mc:Ignorable="d" 
+             d:DesignHeight="450" d:DesignWidth="800">
+    <Grid>
+
+        <Border Background="White" Padding="20"
+        BorderBrush="#D0D0D0" BorderThickness="1">
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Text="Consultas MCP"
+                   FontSize="24"
+                   FontWeight="Bold"
+                   Foreground="#013369"
+                   Margin="0,0,0,15"/>
+
+                <TextBlock Grid.Row="1"
+                   Text="Realiza una consulta sobre los contratos de la NFL."
+                   Margin="0,0,0,15"/>
+
+                <StackPanel Grid.Row="2">
+
+                    <TextBlock Text="Consulta:"
+                       FontWeight="Bold"
+                       Margin="0,0,0,5"/>
+
+                    <TextBox x:Name="txtConsulta"
+                     Height="70"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"/>
+
+                </StackPanel>
+
+                <StackPanel Grid.Row="3"
+                    Orientation="Horizontal"
+                    Margin="0,15,0,20">
+
+                    <Button x:Name="btnEnviar"
+                    Content="Enviar consulta"
+                    Width="150"
+                    Height="35"
+                    Background="#013369"
+                    Foreground="White"
+                    Margin="0,0,10,0"
+                    Click="EnviarConsulta_Click"/>
+
+                    <Button x:Name="btnLimpiar"
+                    Content="Limpiar"
+                    Width="100"
+                    Height="35"
+                    Click="Limpiar_Click"/>
+
+                </StackPanel>
+
+                <GroupBox Grid.Row="4"
+                  Header="Respuesta"
+                  Padding="10">
+
+                    <TextBox x:Name="txtRespuesta"
+                     IsReadOnly="True"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"/>
+
+                </GroupBox>
+
+                <TextBlock x:Name="txtMensaje"
+                   Grid.Row="5"
+                   Margin="0,10,0,0"
+                   TextWrapping="Wrap"/>
+
+            </Grid>
+
+        </Border>
+
+    </Grid>
+</UserControl>
