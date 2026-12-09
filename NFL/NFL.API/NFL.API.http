@@ -4,3 +4,56 @@ GET {{NFL.API_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+###
+
+POST http://localhost:5143/api/mcp/consultar
+Content-Type: application/json
+
+{
+    "pregunta": "Contratos superiores a 7000000"
+}
+
+###
+
+POST http://localhost:1234/v1/chat/completions
+Content-Type: application/json
+
+{
+    "model": "qwen/qwen3-4b-2507",
+    "messages": [
+        {
+            "role": "system",
+            "content": "Eres un asistente de contratos de la NFL. Utiliza las herramientas disponibles para responder."
+        },
+        {
+            "role": "user",
+            "content": "¿Cuántos contratos tenemos almacenados?"
+        }
+    ],
+    "tools": [
+        {
+            "type": "function",
+            "function": {
+                "name": "contar_contratos",
+                "description": "Obtiene el numero total de contratos registrados",
+                "parameters": {
+                    "type": "object",
+                    "properties": {},
+                    "required": []
+                }
+            }
+        }
+    ],
+    "temperature": 0,
+    "stream": false
+}
+
+###
+
+POST http://localhost:5143/api/mcp/consultar-llm
+Content-Type: application/json
+
+{
+    "pregunta": "Dime cuantos registros tenemos almacenados en total"
+}

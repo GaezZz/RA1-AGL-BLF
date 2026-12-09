@@ -19,8 +19,8 @@
                 </Border>
                 <Menu DockPanel.Dock="Top" FontSize="14">
                     <MenuItem Header="Contratos" Click="AbrirContratos_Click"/>
-                    <MenuItem Header="Configuracion" IsEnabled="False"/>
-                    <MenuItem Header="Consultas MCP" IsEnabled="False"/>
+                    <MenuItem Header="Configuracion" Click="AbrirConfiguracion_Click"/>
+                    <MenuItem Header="Consultas MCP" Click="AbrirMCP_Click"/>
                 </Menu>
                 <TabControl x:Name="tabPrincipal" Margin="10">
                     <TabItem Header="Inicio">

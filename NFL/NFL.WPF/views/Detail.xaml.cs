@@ -16,6 +16,8 @@ namespace NFL.WPF.views
     {
         private readonly HttpClient client;
         private int? idContrato = null;
+        private bool nacimientoDesconocido = false;
+
         public event Action? FormularioFinalizado;
 
         public Detail(HttpClient client)
@@ -24,23 +26,27 @@ namespace NFL.WPF.views
             this.client = client;
         }
 
-        private async void GuardarContrato_Click(object sender, RoutedEventArgs e)
+        private async void GuardarContrato_Click(
+            object sender, RoutedEventArgs e)
         {
             txtMensaje.Foreground = Brushes.Red;
 
-            var player = txtJugador.Text;
-            var team = txtEquipo.Text;
-            var position = txtPosicion.Text;
+            var player = txtJugador.Text.Trim();
+            var team = txtEquipo.Text.Trim();
+            var position = txtPosicion.Text.Trim();
             bool isActive = chkActivo.IsChecked == true;
 
+            // Validar campos obligatorios
             if (string.IsNullOrWhiteSpace(player) ||
                 string.IsNullOrWhiteSpace(team) ||
                 string.IsNullOrWhiteSpace(position))
             {
-                txtMensaje.Text = "Completa los campos de jugador, equipo y posicion.";
+                txtMensaje.Text =
+                    "Completa los campos de jugador, equipo y posicion.";
                 return;
             }
 
+            // Validar año de firma y duracion
             if (!int.TryParse(txtAnioFirma.Text, out int yearSigned) ||
                 !int.TryParse(txtAnios.Text, out int years))
             {
@@ -48,35 +54,107 @@ namespace NFL.WPF.views
                 return;
             }
 
+            if (yearSigned < 1920 ||
+                yearSigned > DateTime.Today.Year + 1)
+            {
+                txtMensaje.Text = "El año de firma no es valido.";
+                return;
+            }
+
+            if (years <= 0)
+            {
+                txtMensaje.Text =
+                    "La duracion del contrato debe ser superior a cero.";
+                return;
+            }
+
+            // Validar campos decimales
             if (!LeerDecimal(txtValor.Text, out decimal value) ||
                 !LeerDecimal(txtGarantizado.Text, out decimal guaranteed) ||
                 !LeerDecimal(txtAltura.Text, out decimal height) ||
                 !LeerDecimal(txtPeso.Text, out decimal weight))
             {
-                txtMensaje.Text = "Introduce correctamente los valores numericos.";
+                txtMensaje.Text =
+                    "Introduce correctamente los valores numericos.";
                 return;
             }
+
+            // Validar cantidades economicas
+            if (value < 0 || guaranteed < 0)
+            {
+                txtMensaje.Text =
+                    "Las cantidades economicas no pueden ser negativas.";
+                return;
+            }
+
+            if (guaranteed > value)
+            {
+                txtMensaje.Text =
+                    "La cantidad garantizada no puede superar el valor del contrato.";
+                return;
+            }
+
+            // Validar altura y peso
+            if (height <= 0)
+            {
+                txtMensaje.Text = "La altura debe ser superior a cero.";
+                return;
+            }
+
+            if (weight <= 0)
+            {
+                txtMensaje.Text = "El peso debe ser superior a cero.";
+                return;
+            }
+
+            // Validar fecha de nacimiento
+            DateTime dateOfBirth;
 
             if (!dpNacimiento.SelectedDate.HasValue)
             {
-                txtMensaje.Text = "Selecciona la fecha de nacimiento.";
-                return;
+                if (idContrato.HasValue && nacimientoDesconocido)
+                {
+                    dateOfBirth = DateTime.MinValue;
+                }
+                else
+                {
+                    txtMensaje.Text =
+                        "Selecciona la fecha de nacimiento.";
+                    return;
+                }
+            }
+            else
+            {
+                dateOfBirth = dpNacimiento.SelectedDate.Value;
+
+                if (dateOfBirth.Year < 1900 ||
+                    dateOfBirth.Date >= DateTime.Today ||
+                    dateOfBirth.Year > yearSigned)
+                {
+                    txtMensaje.Text =
+                        "La fecha de nacimiento no es valida.";
+                    return;
+                }
             }
 
-            DateTime dateOfBirth = dpNacimiento.SelectedDate.Value;
-
+            // Validar posicion en el draft
             int? draftOverall = null;
 
             if (!string.IsNullOrWhiteSpace(txtDraft.Text))
             {
-                if (!int.TryParse(txtDraft.Text, out int numeroDraft))
+                if (!int.TryParse(
+                    txtDraft.Text, out int numeroDraft) ||
+                    numeroDraft <= 0)
                 {
-                    txtMensaje.Text = "La posicion en el draft debe ser un numero.";
+                    txtMensaje.Text =
+                        "La posicion en el draft debe ser un numero positivo.";
                     return;
                 }
+
                 draftOverall = numeroDraft;
             }
 
+            // Preparar el contrato
             var nuevoContrato = new
             {
                 Player = player,
@@ -94,7 +172,9 @@ namespace NFL.WPF.views
             };
 
             var json = JsonConvert.SerializeObject(nuevoContrato);
-            var data = new StringContent(json, Encoding.UTF8, "application/json");
+
+            using var data = new StringContent(
+                json, Encoding.UTF8, "application/json");
 
             btnGuardar.IsEnabled = false;
             btnCancelar.IsEnabled = false;
@@ -107,21 +187,28 @@ namespace NFL.WPF.views
                 if (idContrato == null)
                 {
                     response = await client.PostAsync(
-                        "http://localhost:5143/api/contratos", data);
+                        "http://localhost:5143/api/contratos",
+                        data);
                 }
                 else
                 {
                     response = await client.PutAsync(
-                        $"http://localhost:5143/api/contratos/{idContrato}", data);
+                        $"http://localhost:5143/api/contratos/{idContrato}",
+                        data);
                 }
 
-                if (response.IsSuccessStatusCode)
+                using (response)
                 {
-                    FormularioFinalizado?.Invoke();
-                }
-                else
-                {
-                    txtMensaje.Text = "Error al guardar el contrato: " + response.StatusCode;
+                    if (response.IsSuccessStatusCode)
+                    {
+                        FormularioFinalizado?.Invoke();
+                    }
+                    else
+                    {
+                        txtMensaje.Text =
+                            "Error al guardar el contrato: " +
+                            response.StatusCode;
+                    }
                 }
             }
             catch (Exception ex)
@@ -137,11 +224,16 @@ namespace NFL.WPF.views
 
         private bool LeerDecimal(string texto, out decimal numero)
         {
-            return decimal.TryParse(texto.Trim().Replace(',', '.'),
-                NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign,
-                CultureInfo.InvariantCulture, out numero);
+            return decimal.TryParse(
+                texto.Trim().Replace(',', '.'),
+                NumberStyles.AllowDecimalPoint |
+                NumberStyles.AllowLeadingSign,
+                CultureInfo.InvariantCulture,
+                out numero);
         }
-        private void Cancelar_Click(object sender, RoutedEventArgs e)
+
+        private void Cancelar_Click(
+            object sender, RoutedEventArgs e)
         {
             FormularioFinalizado?.Invoke();
         }
@@ -149,24 +241,33 @@ namespace NFL.WPF.views
         public async Task CargarContratoAsync(int id)
         {
             idContrato = id;
+
             txtTitulo.Text = $"Editar contrato - ID {id}";
             btnGuardar.Content = "Guardar cambios";
+
             btnGuardar.IsEnabled = false;
             btnCancelar.IsEnabled = false;
+
             txtMensaje.Text = "Cargando contrato...";
 
             try
             {
-                HttpResponseMessage response = await client.GetAsync($"http://localhost:5143/api/contratos/{id}");
+                using HttpResponseMessage response =
+                    await client.GetAsync(
+                    $"http://localhost:5143/api/contratos/{id}");
 
                 if (response.IsSuccessStatusCode)
                 {
-                    var json = await response.Content.ReadAsStringAsync();
-                    var contrato = JsonConvert.DeserializeObject<JObject>(json);
+                    var json =
+                        await response.Content.ReadAsStringAsync();
+
+                    var contrato =
+                        JsonConvert.DeserializeObject<JObject>(json);
 
                     if (contrato == null)
                     {
-                        txtMensaje.Text = "No se han recibido datos.";
+                        txtMensaje.Text =
+                            "No se han recibido datos.";
                         return;
                     }
 
@@ -181,15 +282,28 @@ namespace NFL.WPF.views
                     txtPeso.Text = contrato["weight"]?.ToString();
                     txtDraft.Text = contrato["draftOverall"]?.ToString();
 
-                    dpNacimiento.SelectedDate = (DateTime?)contrato["dateOfBirth"];
-                    chkActivo.IsChecked = (bool?)contrato["isActive"] == true;
+                    DateTime? nacimiento =
+                        (DateTime?)contrato["dateOfBirth"];
 
-                    txtMensaje.Text = "";
+                    nacimientoDesconocido =
+                        nacimiento == DateTime.MinValue;
+
+                    dpNacimiento.SelectedDate =
+                        nacimientoDesconocido ? null : nacimiento;
+
+                    chkActivo.IsChecked =
+                        (bool?)contrato["isActive"] == true;
+
+                    txtMensaje.Text = nacimientoDesconocido
+                        ? "El contrato no tiene una fecha de nacimiento valida."
+                        : "";
+
                     btnGuardar.IsEnabled = true;
                 }
                 else
                 {
-                    txtMensaje.Text = "Error al cargar: " + response.StatusCode;
+                    txtMensaje.Text =
+                        "Error al cargar: " + response.StatusCode;
                 }
             }
             catch (Exception ex)
@@ -201,6 +315,5 @@ namespace NFL.WPF.views
                 btnCancelar.IsEnabled = true;
             }
         }
-
     }
 }

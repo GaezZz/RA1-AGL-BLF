@@ -8,9 +8,14 @@
         "DebugTarget": "http"
       },
       {
-        "Path": "NFL.consola\\NFL.consola.csproj",
+        "Path": "NFL.MCPServer\\NFL.MCPServer.csproj",
         "Action": "Start",
-        "DebugTarget": "NFL.consola"
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "NFL.WPF\\NFL.WPF.csproj",
+        "Action": "Start",
+        "DebugTarget": "NFL.WPF"
       }
     ]
   }

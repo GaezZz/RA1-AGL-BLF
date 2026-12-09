@@ -122,5 +122,43 @@ namespace NFL.WPF
             await vistaDetail.CargarContratoAsync(id);
         }
 
+        private void AbrirConfiguracion_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (TabItem pestaña in tabPrincipal.Items)
+            {
+                if (pestaña.Header.ToString() == "Configuracion")
+                {
+                    tabPrincipal.SelectedItem = pestaña;
+                    return;
+                }
+            }
+
+            TabItem nuevaPestaña = new TabItem();
+            nuevaPestaña.Header = "Configuracion";
+            nuevaPestaña.Content = new Configuracion(client);
+
+            tabPrincipal.Items.Add(nuevaPestaña);
+            tabPrincipal.SelectedItem = nuevaPestaña;
+        }
+
+        private void AbrirMCP_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (TabItem pestaña in tabPrincipal.Items)
+            {
+                if (pestaña.Header.ToString() == "Consultas MCP")
+                {
+                    tabPrincipal.SelectedItem = pestaña;
+                    return;
+                }
+            }
+
+            TabItem nuevaPestaña = new TabItem();
+            nuevaPestaña.Header = "Consultas MCP";
+            nuevaPestaña.Content = new MCP(client);
+
+            tabPrincipal.Items.Add(nuevaPestaña);
+            tabPrincipal.SelectedItem = nuevaPestaña;
+        }
+
     }
 }

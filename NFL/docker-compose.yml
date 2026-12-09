@@ -27,7 +27,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: 8080
       DatasetSettings__Persistencia: EntityFramework
-      ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=nfl_database;User=root;Password=rootNFLpass;"
+      ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=nfl_database;User=root;Password=root123;"
     depends_on:
       mysql:
         condition: service_healthy
