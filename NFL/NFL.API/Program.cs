@@ -3,6 +3,11 @@ using Microsoft.EntityFrameworkCore; //para usar el entity y tener el mysql
 using NFL.API.Data;
 using NFL.API.Repositories;
 
+//parte del jwt, acceso mediante clave
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+
 namespace NFL.API.Repositories
 {
     public class Program
@@ -13,6 +18,32 @@ namespace NFL.API.Repositories
 
             // Add services to the container.
             builder.Services.AddControllers();
+
+            //Configuracion para autenticar jwt
+            var jwtKey = builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("Falta la clave JWT.");
+
+            var key = Encoding.ASCII.GetBytes(jwtKey);
+
+            builder.Services.AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            })
+
+            .AddJwtBearer(options =>
+            {
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(key),
+
+                    ValidateIssuer = false,
+                    ValidateAudience = false,
+
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.Zero
+                };
+            });
 
             // Configuración de Swagger
             builder.Services.AddEndpointsApiExplorer();
@@ -61,6 +92,10 @@ namespace NFL.API.Repositories
 
             app.UseHttpsRedirection();
 
+            // miramos quien hace la petición
+            app.UseAuthentication();
+
+            // y comprobamos si tiene permiso para acceder
             app.UseAuthorization();
 
             app.MapControllers();
