@@ -5,18 +5,30 @@ using System.Text.RegularExpressions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
+//modificacion usando options
+using Microsoft.Extensions.Options;
+using NFL.API.Options;
+
 namespace NFL.API.MCPClient
 {
     public class EnrutadorLLM
     {
         private static readonly HttpClient http = new HttpClient();
 
+        // parte usando options
+        private readonly McpSettings _settings;
+
+        public EnrutadorLLM(IOptions<McpSettings> options)
+        {
+            _settings = options.Value;
+        }
+
         public async Task<string> Consultar(string pregunta)
         {
             var transporte = new HttpClientTransport(
                 new HttpClientTransportOptions
                 {
-                    Endpoint = new Uri("http://127.0.0.1:5080/mcp")
+                    Endpoint = new Uri(_settings.Endpoint)
                 });
 
             await using var cliente = await McpClient.CreateAsync(transporte);
@@ -52,7 +64,7 @@ namespace NFL.API.MCPClient
 
             var peticion = new
             {
-                model = "qwen/qwen3-4b-2507",
+                model = _settings.Modelo, //cambio usando options
 
                 messages = new[]
                 {

@@ -8,6 +8,11 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
+//me faltaba la parte de options, no vale con ponerlo en el settings
+using NFL.API.Options;
+using Microsoft.Extensions.Options;
+using NFL.API.MCPClient;
+
 namespace NFL.API.Repositories
 {
     public class Program
@@ -15,6 +20,19 @@ namespace NFL.API.Repositories
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
+
+            // configuraciones usando options
+            builder.Services.Configure<DatasetSettings>(
+                builder.Configuration.GetSection("DatasetSettings"));
+
+            builder.Services.Configure<McpSettings>(
+                builder.Configuration.GetSection("MCP"));
+
+            builder.Services.Configure<DatabaseSettings>(options =>
+            {
+                options.DefaultConnection = builder.Configuration.GetConnectionString("DefaultConnection") ?? "";
+            });
+
 
             // Add services to the container.
             builder.Services.AddControllers();
@@ -50,38 +68,59 @@ namespace NFL.API.Repositories
             builder.Services.AddSwaggerGen();
 
 
-            // Selección del modo de persistencia desde el appsettings.json
-            var modoPersistencia = builder.Configuration["DatasetSettings:Persistencia"] ?? "DataSet";
-
-            if (modoPersistencia.Equals("EntityFramework", StringComparison.OrdinalIgnoreCase))
+            // Configurar Entity Framework
+            builder.Services.AddDbContext<NflDbContext>((serviceProvider, options) =>
             {
-                var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-                    ?? throw new InvalidOperationException("Falta la cadena de conexión 'DefaultConnection'.");
+                var databaseOptions = serviceProvider
+                    .GetRequiredService<IOptions<DatabaseSettings>>().Value;
 
-                builder.Services.AddDbContext<NflDbContext>(options => options.UseMySQL(connectionString));
+                options.UseMySQL(databaseOptions.DefaultConnection);
+            });
 
-                builder.Services.AddScoped<IContratoRepository, EfContratoRepository>();
+            // Registrar repositorios
+            builder.Services.AddSingleton<DataSetContratoRepository>();
+            builder.Services.AddScoped<EfContratoRepository>();
 
-                // Registrar también el repositorio dataset para importar sus datos a myysql
-                builder.Services.AddSingleton<DataSetContratoRepository>();
-            }
-            else
+            // Registrar el enrutador de la ia
+            builder.Services.AddScoped<EnrutadorLLM>();
+
+
+            builder.Services.AddScoped<IContratoRepository>(serviceProvider =>
             {
-                builder.Services.AddSingleton<IContratoRepository, DataSetContratoRepository>();
-            }
+                var settings = serviceProvider
+                    .GetRequiredService<IOptions<DatasetSettings>>().Value;
+
+                if (settings.Persistencia.Equals(
+                    "EntityFramework", StringComparison.OrdinalIgnoreCase))
+                {
+                    return serviceProvider.GetRequiredService<EfContratoRepository>();
+                }
+
+                return serviceProvider.GetRequiredService<DataSetContratoRepository>();
+            });
 
 
 
 
-            var app = builder.Build();
+            var app = builder.Build(); //contruccion de la app
 
-            // Crea la base de datos y la tabla Contratos automáticamente si al elegir entityframework
-            if (modoPersistencia.Equals("EntityFramework", StringComparison.OrdinalIgnoreCase))
+
+            // Consultamos el modo de persistencia mediante Options
+            var datasetOptions = app.Services
+                .GetRequiredService<IOptions<DatasetSettings>>().Value;
+
+            if (datasetOptions.Persistencia.Equals(
+                "EntityFramework", StringComparison.OrdinalIgnoreCase))
             {
                 using var scope = app.Services.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<NflDbContext>();
-                db.Database.Migrate(); //para hacer las migraciones por si metemos una columna nueva
+
+                var db = scope.ServiceProvider
+                    .GetRequiredService<NflDbContext>();
+
+                db.Database.Migrate();
             }
+
+
 
             // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())

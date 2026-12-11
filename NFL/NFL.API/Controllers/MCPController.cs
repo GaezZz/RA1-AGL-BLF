@@ -1,10 +1,12 @@
 ﻿
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Options;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using NFL.API.MCPClient;
+using NFL.API.Options;
 
 namespace NFL.API.Controllers
 {
@@ -12,6 +14,17 @@ namespace NFL.API.Controllers
     [Route("api/mcp")]
     public class MCPController : ControllerBase
     {
+        private readonly EnrutadorLLM _enrutadorLLM;
+        private readonly McpSettings _mcpSettings;
+
+        public MCPController(
+            EnrutadorLLM enrutadorLLM,
+            IOptions<McpSettings> options)
+        {
+            _enrutadorLLM = enrutadorLLM;
+            _mcpSettings = options.Value;
+        }
+
         [HttpGet("prueba")]
         public async Task<IActionResult> ProbarConexion(string mensaje)
         {
@@ -62,9 +75,7 @@ namespace NFL.API.Controllers
 
             try
             {
-                EnrutadorLLM enrutador = new EnrutadorLLM();
-
-                string respuesta = await enrutador.Consultar(
+                string respuesta = await _enrutadorLLM.Consultar(
                     consulta.Pregunta);
 
                 return Ok(new { respuesta });
@@ -78,8 +89,7 @@ namespace NFL.API.Controllers
 
         [HttpPost("consultar")]
         public async Task<IActionResult> Consultar(
-            [FromBody] ConsultaMCP consulta,
-            [FromServices] IConfiguration configuracion)
+            [FromBody] ConsultaMCP consulta)
         {
             if (string.IsNullOrWhiteSpace(consulta.Pregunta))
             {
@@ -89,7 +99,7 @@ namespace NFL.API.Controllers
                 });
             }
 
-            string modo = configuracion["MCP:Enrutador"] ?? "Hibrido";
+            string modo = _mcpSettings.Enrutador;
 
             try
             {
